@@ -121,6 +121,19 @@ async function initDB() {
       }
     }
 
+    // Seed: crear usuario admin si no existe ningún usuario
+    const { rows: usersCount } = await client.query('SELECT COUNT(*)::int AS n FROM users');
+    if (usersCount[0].n === 0) {
+      const adminUsuario  = process.env.ADMIN_USUARIO  || 'admin';
+      const adminPassword = process.env.ADMIN_PASSWORD || 'onepace123';
+      const hash = await bcrypt.hash(adminPassword, 10);
+      await client.query(
+        'INSERT INTO users (usuario, password_hash, is_admin) VALUES ($1, $2, TRUE) ON CONFLICT DO NOTHING',
+        [adminUsuario, hash]
+      );
+      console.log(`[BD] Usuario admin "${adminUsuario}" creado.`);
+    }
+
     console.log('[BD] Tablas listas.');
   } finally {
     client.release();
