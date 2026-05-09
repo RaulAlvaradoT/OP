@@ -1,0 +1,28 @@
+[
+  {
+    "nombre": "East Blue",
+    "portada": "",
+    "episodios": [
+      { "nombre": "1", "id": "REEMPLAZA_CON_ID_PIXELDRAIN" },
+      { "nombre": "2", "id": "REEMPLAZA_CON_ID_PIXELDRAIN" },
+      { "nombre": "3", "id": "REEMPLAZA_CON_ID_PIXELDRAIN" }
+    ]
+  },
+  {
+    "nombre": "Punk Hazard",
+    "portada": "",
+    "episodios": [
+      { "nombre": "1", "id": "HtN3xmzQ" },
+      { "nombre": "2", "id": "CuF1EV2D" }
+    ]
+  },
+  {
+    "nombre": "Dressrosa",
+    "portada": "https://example.com/dressrosa.jpg",
+    "episodios": [
+      { "nombre": "1", "id": "AbC1dEfG" },
+      { "nombre": "2", "id": "HiJ2kLmN" },
+      { "nombre": "3", "id": "OpQ3rStU" }
+    ]
+  }
+]
