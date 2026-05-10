@@ -481,6 +481,7 @@ app.patch('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res
 });
 
 // ─── Archivos estáticos y SPA catch-all (producción) ─────────────────────────
+if (existsSync(distPath)) {
   app.use(express.static(distPath));
   app.get('*', (_req, res) => res.sendFile(join(distPath, 'index.html')));
 }
