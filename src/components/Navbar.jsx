@@ -1,9 +1,26 @@
-﻿import { useAuth } from '../contexts/AuthContext.jsx';
+﻿import { useEffect, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
 
 export default function Navbar({ onCast }) {
   const { logout, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  function handleInstall() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    installPrompt.userChoice.then(() => setInstallPrompt(null));
+  }
 
   function handleLogout() {
     logout();
@@ -16,6 +33,18 @@ export default function Navbar({ onCast }) {
         One Pace
       </h1>
       <div className="flex items-center gap-2">
+        {/* Botón instalar PWA – solo visible cuando el browser lo permite */}
+        {installPrompt && (
+          <button
+            onClick={handleInstall}
+            title="Instalar app"
+            className="p-2 text-gray-500 hover:text-red-400 border border-gray-700 hover:border-red-700 rounded-lg transition-colors duration-200"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+            </svg>
+          </button>
+        )}
         {isAdmin && (
           <button
             onClick={() => navigate('/admin')}
