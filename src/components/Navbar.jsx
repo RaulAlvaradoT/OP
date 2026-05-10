@@ -8,18 +8,24 @@ export default function Navbar({ onCast }) {
   const [installPrompt, setInstallPrompt] = useState(null);
 
   useEffect(() => {
-    const handler = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
+    // Leer el evento si ya fue capturado antes de que React montara
+    if (window.__pwaInstallPrompt) {
+      setInstallPrompt(window.__pwaInstallPrompt);
+    }
+    const handler = () => {
+      if (window.__pwaInstallPrompt) setInstallPrompt(window.__pwaInstallPrompt);
     };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    window.addEventListener('pwaInstallReady', handler);
+    return () => window.removeEventListener('pwaInstallReady', handler);
   }, []);
 
   function handleInstall() {
     if (!installPrompt) return;
     installPrompt.prompt();
-    installPrompt.userChoice.then(() => setInstallPrompt(null));
+    installPrompt.userChoice.then(() => {
+      setInstallPrompt(null);
+      window.__pwaInstallPrompt = null;
+    });
   }
 
   function handleLogout() {

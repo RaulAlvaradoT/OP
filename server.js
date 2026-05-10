@@ -591,7 +591,17 @@ app.patch('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res
 
 // ─── Archivos estáticos y SPA catch-all (producción) ─────────────────────────
 if (existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.webmanifest')) {
+        res.setHeader('Content-Type', 'application/manifest+json');
+      }
+      if (filePath.endsWith('serviceWorker.js') || filePath.endsWith('registerSW.js')) {
+        res.setHeader('Service-Worker-Allowed', '/');
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  }));
   app.get('*', (_req, res) => res.sendFile(join(distPath, 'index.html')));
 }
 
