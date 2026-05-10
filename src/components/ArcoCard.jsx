@@ -41,7 +41,7 @@ export default function ArcoCard({ arco, expandido, onToggle, progresoId, onVer 
         onClick={handleToggle}
         aria-expanded={expandido}
         className={`
-          group relative rounded-xl overflow-hidden aspect-[2/3]
+          group relative rounded-xl overflow-hidden aspect-video
           focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:ring-offset-[#0f0f0f]
           transition-transform duration-200 hover:scale-105 active:scale-100
           ${expandido ? 'ring-2 ring-red-500 ring-offset-2 ring-offset-[#0f0f0f] scale-105' : ''}

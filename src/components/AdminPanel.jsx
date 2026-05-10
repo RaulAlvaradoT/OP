@@ -28,6 +28,124 @@ function Badge({ admin }) {
   );
 }
 
+// ─── Fila de arco (editable inline, con reordenación) ────────────────────────
+function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onRenombrar, onMoverArriba, onMoverAbajo }) {
+  const [editando,   setEditando]   = useState(false);
+  const [editNombre, setEditNombre] = useState(arco.nombre);
+  const [guardando,  setGuardando]  = useState(false);
+
+  async function handleGuardar(e) {
+    e.preventDefault();
+    const trimmed = editNombre.trim();
+    if (!trimmed || trimmed === arco.nombre) { setEditando(false); return; }
+    setGuardando(true);
+    await onRenombrar(arco.nombre, trimmed);
+    setGuardando(false);
+    setEditando(false);
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-1 px-3 py-2.5 bg-[#111] hover:bg-gray-800/20 transition-colors">
+        {/* Botones de reordenación */}
+        <div className="flex flex-col shrink-0">
+          <button
+            type="button"
+            onClick={onMoverArriba}
+            disabled={!onMoverArriba}
+            title="Subir"
+            className="p-0.5 text-gray-600 hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors"
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={onMoverAbajo}
+            disabled={!onMoverAbajo}
+            title="Bajar"
+            className="p-0.5 text-gray-600 hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors"
+          >
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Toggle expand / inline rename */}
+        {editando ? (
+          <form onSubmit={handleGuardar} className="flex items-center gap-2 flex-1 min-w-0">
+            <input
+              type="text"
+              value={editNombre}
+              onChange={(e) => setEditNombre(e.target.value)}
+              maxLength={120}
+              autoFocus
+              className="bg-[#222] border border-red-600 rounded-lg px-2 py-1 text-white text-sm focus:outline-none flex-1 min-w-0"
+            />
+            <button
+              type="submit"
+              disabled={guardando || !editNombre.trim()}
+              className="text-xs px-2 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors shrink-0"
+            >
+              {guardando ? '…' : 'OK'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setEditando(false); setEditNombre(arco.nombre); }}
+              className="text-xs text-gray-500 hover:text-white transition-colors shrink-0"
+            >
+              Cancelar
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={onToggle}
+            className="flex items-center gap-2 text-left flex-1 min-w-0"
+          >
+            <svg
+              className={`w-3.5 h-3.5 text-gray-500 shrink-0 transition-transform ${arcoExpandido ? 'rotate-90' : ''}`}
+              fill="none" viewBox="0 0 24 24" stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+            <span className="text-white font-medium text-sm truncate">{arco.nombre}</span>
+            <span className="text-gray-600 text-xs shrink-0">{arco.episodios?.length ?? 0} ep.</span>
+          </button>
+        )}
+
+        {/* Acciones: editar + eliminar */}
+        {!editando && (
+          <div className="flex items-center gap-1 shrink-0 ml-1">
+            <button
+              type="button"
+              onClick={() => { setEditNombre(arco.nombre); setEditando(true); }}
+              title="Renombrar"
+              className="p-1.5 text-gray-600 hover:text-white border border-transparent hover:border-gray-600 rounded-lg transition-colors"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => onEliminar(arco.nombre)}
+              title="Eliminar arco"
+              className="p-1.5 text-gray-600 hover:text-red-400 border border-transparent hover:border-red-700 rounded-lg transition-colors"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Fila de episodio (editable inline) ──────────────────────────────────────
 function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }) {
   const [editando,   setEditando]   = useState(false);
@@ -294,11 +412,16 @@ export default function AdminPanel() {
   const [errCrear,      setErrCrear]      = useState('');
 
   // Catálogo
-  const [catalogo,        setCatalogo]        = useState([]);
-  const [cargandoCat,     setCargandoCat]     = useState(true);
-  const [arcoExpandido,   setArcoExpandido]   = useState(null);
-  const [arcoSel,         setArcoSel]         = useState('__existente__');
-  const [nuevoArcoNombre, setNuevoArcoNombre] = useState('');
+  const [catalogo,          setCatalogo]          = useState([]);
+  const [cargandoCat,       setCargandoCat]       = useState(true);
+  const [arcoExpandido,     setArcoExpandido]     = useState(null);
+  const [arcoSel,           setArcoSel]           = useState('');
+  // Nuevo arco
+  const [nuevoArcoNombreField, setNuevoArcoNombreField] = useState('');
+  const [nuevoArcoPortada,     setNuevoArcoPortada]     = useState('');
+  const [creandoArco,          setCreandoArco]          = useState(false);
+  const [errArco,              setErrArco]              = useState('');
+  // Nuevo episodio
   const [epNombre,        setEpNombre]        = useState('');
   const [epId,            setEpId]            = useState('');
   const [addingEp,        setAddingEp]        = useState(false);
@@ -332,9 +455,9 @@ export default function AdminPanel() {
       const data = await res.json();
       const arr = Array.isArray(data) ? data : [];
       setCatalogo(arr);
-      // Si el select aún tiene el valor centinela inicial, apuntar al primer arco
+      // Mantener la selección si el arco aún existe; si no, usar el primero
       setArcoSel((prev) =>
-        prev === '__existente__' ? (arr.length > 0 ? arr[0].nombre : '__nuevo__') : prev
+        arr.some((a) => a.nombre === prev) ? prev : (arr[0]?.nombre || '')
       );
     } catch (e) {
       mostrarToast('Error al cargar catálogo: ' + e.message);
@@ -465,6 +588,63 @@ export default function AdminPanel() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error');
       mostrarToast('Episodio actualizado.');
+      cargarCatalogo();
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    }
+  }
+
+  // ── Crear arco ───────────────────────────────────────────────────────────
+  async function handleCrearArco(e) {
+    e.preventDefault();
+    const nombre = nuevoArcoNombreField.trim();
+    if (!nombre) return;
+    setCreandoArco(true);
+    setErrArco('');
+    try {
+      const res = await apiFetch('/api/admin/catalogo/arco', token, {
+        method: 'POST',
+        body: JSON.stringify({ nombre, portada: nuevoArcoPortada.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error');
+      mostrarToast(`Arco "${nombre}" creado.`);
+      setNuevoArcoNombreField('');
+      setNuevoArcoPortada('');
+      cargarCatalogo();
+    } catch (err) {
+      setErrArco(err.message);
+    } finally {
+      setCreandoArco(false);
+    }
+  }
+
+  // ── Renombrar arco ───────────────────────────────────────────────────────
+  async function handleRenombrarArco(nombreActual, nuevoNombre) {
+    try {
+      const res = await apiFetch('/api/admin/catalogo/arco', token, {
+        method: 'PATCH',
+        body: JSON.stringify({ arco: nombreActual, nuevoNombre }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error');
+      mostrarToast('Arco renombrado.');
+      if (arcoExpandido === nombreActual) setArcoExpandido(nuevoNombre);
+      cargarCatalogo();
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    }
+  }
+
+  // ── Reordenar arcos (intercambio) ────────────────────────────────────────
+  async function handleReordenarArco(arcoNombre, intercambiarCon) {
+    try {
+      const res = await apiFetch('/api/admin/catalogo/arco', token, {
+        method: 'PATCH',
+        body: JSON.stringify({ arco: arcoNombre, intercambiarCon }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error');
       cargarCatalogo();
     } catch (err) {
       mostrarToast('Error: ' + err.message);
@@ -628,6 +808,43 @@ export default function AdminPanel() {
         <section className="bg-[#1a1a1a] border border-gray-700/60 rounded-2xl p-5 space-y-5">
           <h2 className="font-bangers text-2xl text-white tracking-wide">Catálogo</h2>
 
+          {/* Formulario nuevo arco */}
+          <form onSubmit={handleCrearArco} className="space-y-3">
+            <p className="text-gray-500 text-xs uppercase tracking-wider">Nuevo arco</p>
+            <div className="flex flex-wrap gap-3 items-end">
+              <div>
+                <label className="block text-gray-500 text-xs mb-1">Nombre del arco</label>
+                <input
+                  type="text"
+                  value={nuevoArcoNombreField}
+                  onChange={(e) => setNuevoArcoNombreField(e.target.value)}
+                  placeholder="Ej: Dressrosa"
+                  maxLength={120}
+                  className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600 transition-colors w-44"
+                />
+              </div>
+              <div>
+                <label className="block text-gray-500 text-xs mb-1">URL portada (opcional)</label>
+                <input
+                  type="url"
+                  value={nuevoArcoPortada}
+                  onChange={(e) => setNuevoArcoPortada(e.target.value)}
+                  placeholder="https://…"
+                  maxLength={400}
+                  className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600 transition-colors w-56"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={creandoArco || !nuevoArcoNombreField.trim()}
+                className="bg-red-600 hover:bg-red-500 active:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors"
+              >
+                {creandoArco ? 'Creando…' : 'Crear arco'}
+              </button>
+            </div>
+            {errArco && <p className="text-red-400 text-sm">{errArco}</p>}
+          </form>
+
           {/* Formulario añadir episodio */}
           <form onSubmit={handleAñadirEpisodio} className="space-y-3">
             <p className="text-gray-500 text-xs uppercase tracking-wider">Añadir episodio</p>
@@ -640,28 +857,12 @@ export default function AdminPanel() {
                   onChange={(e) => setArcoSel(e.target.value)}
                   className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600 transition-colors w-44"
                 >
+                  {catalogo.length === 0 && <option value="">Sin arcos aún</option>}
                   {catalogo.map((a) => (
                     <option key={a.nombre} value={a.nombre}>{a.nombre}</option>
                   ))}
-                  <option value="__nuevo__">＋ Nuevo arco…</option>
                 </select>
               </div>
-
-              {/* Nombre del nuevo arco (solo si se seleccionó "nuevo") */}
-              {arcoSel === '__nuevo__' && (
-                <div>
-                  <label className="block text-gray-500 text-xs mb-1">Nombre del arco</label>
-                  <input
-                    type="text"
-                    value={nuevoArcoNombre}
-                    onChange={(e) => setNuevoArcoNombre(e.target.value)}
-                    placeholder="Ej: Dressrosa"
-                    maxLength={120}
-                    autoFocus
-                    className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600 transition-colors w-40"
-                  />
-                </div>
-              )}
 
               {/* Número / nombre del episodio */}
               <div>
@@ -691,16 +892,10 @@ export default function AdminPanel() {
 
               <button
                 type="submit"
-                disabled={
-                  addingEp ||
-                  !epNombre.trim() ||
-                  !epId.trim() ||
-                  (arcoSel === '__nuevo__' && !nuevoArcoNombre.trim()) ||
-                  (arcoSel !== '__nuevo__' && !arcoSel)
-                }
+                disabled={addingEp || !epNombre.trim() || !epId.trim() || !arcoSel}
                 className="bg-red-600 hover:bg-red-500 active:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors"
               >
-                {addingEp ? 'Guardando…' : 'Añadir'}
+                {addingEp ? 'Guardando…' : 'Añadir episodio'}
               </button>
             </div>
             {errCatalogo && <p className="text-red-400 text-sm">{errCatalogo}</p>}
@@ -730,37 +925,17 @@ export default function AdminPanel() {
               <p className="text-gray-600 text-sm py-4 text-center">No hay arcos en el catálogo.</p>
             ) : (
               <div className="divide-y divide-gray-800/60 border border-gray-800/60 rounded-xl overflow-hidden">
-                {catalogo.map((arco) => (
+                {catalogo.map((arco, idx) => (
                   <div key={arco.nombre}>
-                    {/* Cabecera del arco */}
-                    <div className="flex items-center justify-between px-4 py-3 bg-[#111] hover:bg-gray-800/20 transition-colors">
-                      <button
-                        type="button"
-                        onClick={() => setArcoExpandido(arcoExpandido === arco.nombre ? null : arco.nombre)}
-                        className="flex items-center gap-2 text-left flex-1 min-w-0"
-                      >
-                        <svg
-                          className={`w-3.5 h-3.5 text-gray-500 shrink-0 transition-transform ${arcoExpandido === arco.nombre ? 'rotate-90' : ''}`}
-                          fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                        >
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
-                        <span className="text-white font-medium text-sm truncate">{arco.nombre}</span>
-                        <span className="text-gray-600 text-xs shrink-0">
-                          {arco.episodios?.length ?? 0} ep.
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEliminarArco(arco.nombre)}
-                        title="Eliminar arco"
-                        className="ml-3 p-1.5 text-gray-600 hover:text-red-400 border border-transparent hover:border-red-700 rounded-lg transition-colors shrink-0"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    </div>
+                    <FilaArco
+                      arco={arco}
+                      arcoExpandido={arcoExpandido === arco.nombre}
+                      onToggle={() => setArcoExpandido(arcoExpandido === arco.nombre ? null : arco.nombre)}
+                      onEliminar={handleEliminarArco}
+                      onRenombrar={handleRenombrarArco}
+                      onMoverArriba={idx > 0 ? () => handleReordenarArco(arco.nombre, catalogo[idx - 1].nombre) : null}
+                      onMoverAbajo={idx < catalogo.length - 1 ? () => handleReordenarArco(arco.nombre, catalogo[idx + 1].nombre) : null}
+                    />
 
                     {/* Lista de episodios (expandible) */}
                     {arcoExpandido === arco.nombre && (

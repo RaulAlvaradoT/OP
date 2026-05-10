@@ -424,6 +424,86 @@ app.delete('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, re
   }
 });
 
+/**
+ * POST /api/admin/catalogo/arco
+ * Body: { nombre, portada? }
+ * Crea un arco vacío (sin episodios) al final de la lista.
+ */
+app.post('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) => {
+  const { nombre, portada } = req.body || {};
+  if (!nombre || typeof nombre !== 'string' || nombre.trim().length === 0 || nombre.length > 120) {
+    return res.status(400).json({ error: 'Nombre inválido' });
+  }
+  const client = await pool.connect();
+  try {
+    const { rows } = await client.query('SELECT COALESCE(MAX(orden), -1) AS m FROM arcos');
+    await client.query(
+      'INSERT INTO arcos (nombre, portada, orden) VALUES ($1, $2, $3)',
+      [nombre.trim(), (portada || '').trim(), rows[0].m + 1]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un arco con ese nombre' });
+    console.error('[Error] POST /api/admin/catalogo/arco:', err.message);
+    res.status(500).json({ error: 'Error al crear arco' });
+  } finally {
+    client.release();
+  }
+});
+
+/**
+ * PATCH /api/admin/catalogo/arco
+ * Body: { arco, nuevoNombre?, intercambiarCon? }
+ * Renombra un arco y/o intercambia su orden con otro.
+ */
+app.patch('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) => {
+  const { arco, nuevoNombre, intercambiarCon } = req.body || {};
+  if (!arco || typeof arco !== 'string') return res.status(400).json({ error: 'Datos inválidos' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    if (nuevoNombre !== undefined) {
+      if (typeof nuevoNombre !== 'string' || nuevoNombre.trim().length === 0 || nuevoNombre.length > 120) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'nuevoNombre inválido' });
+      }
+      const { rowCount } = await client.query(
+        'UPDATE arcos SET nombre = $1 WHERE nombre = $2',
+        [nuevoNombre.trim(), arco]
+      );
+      if (rowCount === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Arco no encontrado' }); }
+    }
+
+    if (intercambiarCon !== undefined) {
+      if (typeof intercambiarCon !== 'string') {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'intercambiarCon inválido' });
+      }
+      const nombreActual = nuevoNombre ? nuevoNombre.trim() : arco;
+      const { rows } = await client.query(
+        'SELECT nombre, orden FROM arcos WHERE nombre = ANY($1)',
+        [[nombreActual, intercambiarCon]]
+      );
+      if (rows.length !== 2) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Arco no encontrado' }); }
+      const [a, b] = rows[0].nombre === nombreActual ? [rows[0], rows[1]] : [rows[1], rows[0]];
+      await client.query('UPDATE arcos SET orden = $1 WHERE nombre = $2', [b.orden, a.nombre]);
+      await client.query('UPDATE arcos SET orden = $1 WHERE nombre = $2', [a.orden, b.nombre]);
+    }
+
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un arco con ese nombre' });
+    console.error('[Error] PATCH /api/admin/catalogo/arco:', err.message);
+    res.status(500).json({ error: 'Error al modificar arco' });
+  } finally {
+    client.release();
+  }
+});
+
 app.delete('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) => {
   const { arco } = req.body || {};
   if (!arco || typeof arco !== 'string') return res.status(400).json({ error: 'Datos inválidos' });
