@@ -29,17 +29,22 @@ function Badge({ admin }) {
 }
 
 // ─── Fila de arco (editable inline, con reordenación) ────────────────────────
-function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onRenombrar, onMoverArriba, onMoverAbajo }) {
-  const [editando,   setEditando]   = useState(false);
-  const [editNombre, setEditNombre] = useState(arco.nombre);
-  const [guardando,  setGuardando]  = useState(false);
+function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onActualizar, onMoverArriba, onMoverAbajo, portadas = [] }) {
+  const [editando,    setEditando]    = useState(false);
+  const [editNombre,  setEditNombre]  = useState(arco.nombre);
+  const [editPortada, setEditPortada] = useState(arco.portada || '');
+  const [guardando,   setGuardando]   = useState(false);
 
   async function handleGuardar(e) {
     e.preventDefault();
     const trimmed = editNombre.trim();
-    if (!trimmed || trimmed === arco.nombre) { setEditando(false); return; }
+    if (!trimmed) { setEditando(false); return; }
+    const campos = {};
+    if (trimmed !== arco.nombre) campos.nuevoNombre = trimmed;
+    if (editPortada !== (arco.portada || '')) campos.nuevaPortada = editPortada;
+    if (Object.keys(campos).length === 0) { setEditando(false); return; }
     setGuardando(true);
-    await onRenombrar(arco.nombre, trimmed);
+    await onActualizar(arco.nombre, campos);
     setGuardando(false);
     setEditando(false);
   }
@@ -93,7 +98,7 @@ function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onRenombrar, onMo
             </button>
             <button
               type="button"
-              onClick={() => { setEditando(false); setEditNombre(arco.nombre); }}
+              onClick={() => { setEditando(false); setEditNombre(arco.nombre); setEditPortada(arco.portada || ''); }}
               className="text-xs text-gray-500 hover:text-white transition-colors shrink-0"
             >
               Cancelar
@@ -111,6 +116,9 @@ function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onRenombrar, onMo
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
+            {arco.portada && (
+              <img src={arco.portada} alt="" className="w-9 h-6 object-cover rounded border border-gray-700 shrink-0" />
+            )}
             <span className="text-white font-medium text-sm truncate">{arco.nombre}</span>
             <span className="text-gray-600 text-xs shrink-0">{arco.episodios?.length ?? 0} ep.</span>
           </button>
@@ -121,7 +129,7 @@ function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onRenombrar, onMo
           <div className="flex items-center gap-1 shrink-0 ml-1">
             <button
               type="button"
-              onClick={() => { setEditNombre(arco.nombre); setEditando(true); }}
+              onClick={() => { setEditNombre(arco.nombre); setEditPortada(arco.portada || ''); setEditando(true); }}
               title="Renombrar"
               className="p-1.5 text-gray-600 hover:text-white border border-transparent hover:border-gray-600 rounded-lg transition-colors"
             >
@@ -142,6 +150,12 @@ function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onRenombrar, onMo
           </div>
         )}
       </div>
+      {editando && (
+        <div className="px-3 pb-3 bg-[#111]">
+          <p className="text-gray-500 text-[10px] uppercase tracking-wider mb-1.5">Portada</p>
+          <PortadaSelect portadas={portadas} value={editPortada} onChange={setEditPortada} />
+        </div>
+      )}
     </div>
   );
 }
@@ -263,6 +277,49 @@ function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }
           </svg>
         </button>
       </div>
+    </div>
+  );
+}
+
+// ─── Selector de portada ──────────────────────────────────────────────
+function PortadaSelect({ portadas, value, onChange }) {
+  const esPersonalizada = Boolean(value) && !portadas.includes(value);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto bg-[#111] border border-gray-700 rounded-xl p-2 min-w-[14rem]">
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className={`w-10 h-7 rounded border-2 flex items-center justify-center text-xs shrink-0 transition-colors ${
+            !value ? 'border-red-500 bg-red-900/20 text-red-400' : 'border-gray-700 text-gray-500 hover:border-gray-500'
+          }`}
+          title="Sin portada"
+        >
+          ✕
+        </button>
+        {portadas.map(p => (
+          <img
+            key={p}
+            src={p}
+            alt=""
+            role="button"
+            tabIndex={0}
+            onKeyDown={e => e.key === 'Enter' && onChange(p)}
+            onClick={() => onChange(p)}
+            className={`w-10 h-7 object-cover cursor-pointer rounded border-2 shrink-0 transition-colors ${
+              value === p ? 'border-red-500' : 'border-gray-700 hover:border-gray-500'
+            }`}
+          />
+        ))}
+      </div>
+      <input
+        type="url"
+        value={esPersonalizada ? value : ''}
+        onChange={e => onChange(e.target.value)}
+        placeholder="O pegar URL externa…"
+        maxLength={400}
+        className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-red-600 transition-colors w-full"
+      />
     </div>
   );
 }
@@ -421,6 +478,8 @@ export default function AdminPanel() {
   const [nuevoArcoPortada,     setNuevoArcoPortada]     = useState('');
   const [creandoArco,          setCreandoArco]          = useState(false);
   const [errArco,              setErrArco]              = useState('');
+  // Portadas disponibles
+  const [portadas, setPortadas] = useState([]);
   // Nuevo episodio
   const [epNombre,        setEpNombre]        = useState('');
   const [epId,            setEpId]            = useState('');
@@ -466,11 +525,21 @@ export default function AdminPanel() {
     }
   }, []);
 
+  const cargarPortadas = useCallback(async () => {
+    try {
+      const res = await apiFetch('/api/admin/portadas', token);
+      if (!res.ok) return;
+      const data = await res.json();
+      setPortadas(data.portadas || []);
+    } catch { /* silently ignore */ }
+  }, [token]);
+
   useEffect(() => {
     if (!isAdmin) { navigate('/home', { replace: true }); return; }
     cargarUsuarios();
     cargarCatalogo();
-  }, [isAdmin, cargarUsuarios, cargarCatalogo, navigate]);
+    cargarPortadas();
+  }, [isAdmin, cargarUsuarios, cargarCatalogo, cargarPortadas, navigate]);
 
   // ── Mostrar toast efímero ────────────────────────────────────────────────
   function mostrarToast(msg) {
@@ -620,16 +689,21 @@ export default function AdminPanel() {
   }
 
   // ── Renombrar arco ───────────────────────────────────────────────────────
-  async function handleRenombrarArco(nombreActual, nuevoNombre) {
+  // ── Actualizar arco (renombrar y/o cambiar portada) ──────────────────────
+  async function handleActualizarArco(arcoNombre, campos) {
+    // campos: { nuevoNombre?, nuevaPortada? }
     try {
       const res = await apiFetch('/api/admin/catalogo/arco', token, {
         method: 'PATCH',
-        body: JSON.stringify({ arco: nombreActual, nuevoNombre }),
+        body: JSON.stringify({ arco: arcoNombre, ...campos }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error');
-      mostrarToast('Arco renombrado.');
-      if (arcoExpandido === nombreActual) setArcoExpandido(nuevoNombre);
+      const msg = campos.nuevoNombre && campos.nuevaPortada
+        ? 'Arco actualizado.'
+        : campos.nuevoNombre ? 'Arco renombrado.' : 'Portada actualizada.';
+      mostrarToast(msg);
+      if (campos.nuevoNombre && arcoExpandido === arcoNombre) setArcoExpandido(campos.nuevoNombre);
       cargarCatalogo();
     } catch (err) {
       mostrarToast('Error: ' + err.message);
@@ -824,14 +898,11 @@ export default function AdminPanel() {
                 />
               </div>
               <div>
-                <label className="block text-gray-500 text-xs mb-1">URL portada (opcional)</label>
-                <input
-                  type="url"
+                <label className="block text-gray-500 text-xs mb-1">Portada (opcional)</label>
+                <PortadaSelect
+                  portadas={portadas}
                   value={nuevoArcoPortada}
-                  onChange={(e) => setNuevoArcoPortada(e.target.value)}
-                  placeholder="https://…"
-                  maxLength={400}
-                  className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600 transition-colors w-56"
+                  onChange={setNuevoArcoPortada}
                 />
               </div>
               <button
@@ -932,7 +1003,8 @@ export default function AdminPanel() {
                       arcoExpandido={arcoExpandido === arco.nombre}
                       onToggle={() => setArcoExpandido(arcoExpandido === arco.nombre ? null : arco.nombre)}
                       onEliminar={handleEliminarArco}
-                      onRenombrar={handleRenombrarArco}
+                      onActualizar={handleActualizarArco}
+                      portadas={portadas}
                       onMoverArriba={idx > 0 ? () => handleReordenarArco(arco.nombre, catalogo[idx - 1].nombre) : null}
                       onMoverAbajo={idx < catalogo.length - 1 ? () => handleReordenarArco(arco.nombre, catalogo[idx + 1].nombre) : null}
                     />

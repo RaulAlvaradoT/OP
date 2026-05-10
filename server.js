@@ -31,7 +31,7 @@ import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 
 const { Pool } = pg;
 
@@ -425,6 +425,22 @@ app.delete('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, re
 });
 
 /**
+ * GET /api/admin/portadas
+ * Lista las imágenes disponibles en public/Portadas/
+ */
+app.get('/api/admin/portadas', autenticar, soloAdmin, (_req, res) => {
+  const portadasDir = join(__dirname, 'public', 'Portadas');
+  try {
+    const files = readdirSync(portadasDir)
+      .filter(f => /\.(png|jpe?g|webp|gif|avif)$/i.test(f))
+      .sort();
+    res.json({ portadas: files.map(f => `/Portadas/${f}`) });
+  } catch {
+    res.json({ portadas: [] });
+  }
+});
+
+/**
  * POST /api/admin/catalogo/arco
  * Body: { nombre, portada? }
  * Crea un arco vacío (sin episodios) al final de la lista.
@@ -457,7 +473,7 @@ app.post('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) => 
  * Renombra un arco y/o intercambia su orden con otro.
  */
 app.patch('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) => {
-  const { arco, nuevoNombre, intercambiarCon } = req.body || {};
+  const { arco, nuevoNombre, nuevaPortada, intercambiarCon } = req.body || {};
   if (!arco || typeof arco !== 'string') return res.status(400).json({ error: 'Datos inválidos' });
 
   const client = await pool.connect();
@@ -472,6 +488,19 @@ app.patch('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) =>
       const { rowCount } = await client.query(
         'UPDATE arcos SET nombre = $1 WHERE nombre = $2',
         [nuevoNombre.trim(), arco]
+      );
+      if (rowCount === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Arco no encontrado' }); }
+    }
+
+    if (nuevaPortada !== undefined) {
+      if (typeof nuevaPortada !== 'string' || nuevaPortada.length > 400) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'nuevaPortada inválida' });
+      }
+      const nombreFinal = nuevoNombre ? nuevoNombre.trim() : arco;
+      const { rowCount } = await client.query(
+        'UPDATE arcos SET portada = $1 WHERE nombre = $2',
+        [nuevaPortada.trim(), nombreFinal]
       );
       if (rowCount === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Arco no encontrado' }); }
     }
