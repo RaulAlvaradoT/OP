@@ -56,7 +56,7 @@ export default function Home() {
             transition={{ duration: 0.25 }}
             className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
           >
-            {/* ── Sección "Continuar viendo" ── */
+            {/* ── Sección "Continuar viendo" ── */}
             {!cargando && !error && (
               <ContinuarViendo episodioId={episodioId} catalogo={catalogo} onAbrirArco={setArcoSel} />
             )}
