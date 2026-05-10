@@ -591,6 +591,13 @@ app.patch('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res
 
 // ─── Archivos estáticos y SPA catch-all (producción) ─────────────────────────
 if (existsSync(distPath)) {
+  // Manifest explícito para evitar que el catch-all SPA lo intercepte
+  app.get('/manifest.webmanifest', (_req, res) => {
+    res.setHeader('Content-Type', 'application/manifest+json');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(join(distPath, 'manifest.webmanifest'));
+  });
+
   app.use(express.static(distPath, {
     setHeaders(res, filePath) {
       if (filePath.endsWith('.webmanifest')) {
