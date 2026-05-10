@@ -284,34 +284,54 @@ function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }
 // ─── Selector de portada ──────────────────────────────────────────────
 function PortadaSelect({ portadas, value, onChange }) {
   const esPersonalizada = Boolean(value) && !portadas.includes(value);
+  const disponibles = portadas.filter(p => p !== value);
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto bg-[#111] border border-gray-700 rounded-xl p-2 min-w-[14rem]">
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          className={`w-10 h-7 rounded border-2 flex items-center justify-center text-xs shrink-0 transition-colors ${
-            !value ? 'border-red-500 bg-red-900/20 text-red-400' : 'border-gray-700 text-gray-500 hover:border-gray-500'
-          }`}
-          title="Sin portada"
-        >
-          ✕
-        </button>
-        {portadas.map(p => (
-          <img
-            key={p}
-            src={p}
-            alt=""
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && onChange(p)}
-            onClick={() => onChange(p)}
-            className={`w-10 h-7 object-cover cursor-pointer rounded border-2 shrink-0 transition-colors ${
-              value === p ? 'border-red-500' : 'border-gray-700 hover:border-gray-500'
-            }`}
-          />
-        ))}
-      </div>
+    <div className="space-y-2">
+      {/* Portada actualmente seleccionada */}
+      {value && !esPersonalizada && (
+        <div className="flex items-center gap-3">
+          <img src={value} alt="" className="w-24 h-16 object-cover rounded-lg border-2 border-red-500 shrink-0" />
+          <div className="space-y-1">
+            <p className="text-gray-400 text-xs">{value.split('/').pop()}</p>
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              className="text-xs text-red-400 hover:text-red-300 transition-colors"
+            >
+              Quitar portada
+            </button>
+          </div>
+        </div>
+      )}
+      {/* Grid de opciones disponibles */}
+      {disponibles.length > 0 && (
+        <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto bg-[#111] border border-gray-700 rounded-xl p-2">
+          {!value && (
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              className="w-16 h-11 rounded border-2 border-gray-700 flex items-center justify-center text-xs text-gray-500 hover:border-gray-500 shrink-0 transition-colors"
+              title="Sin portada"
+            >
+              ✕
+            </button>
+          )}
+          {disponibles.map(p => (
+            <img
+              key={p}
+              src={p}
+              alt={p.split('/').pop()}
+              role="button"
+              tabIndex={0}
+              title={p.split('/').pop()}
+              onKeyDown={e => e.key === 'Enter' && onChange(p)}
+              onClick={() => onChange(p)}
+              className="w-16 h-11 object-cover cursor-pointer rounded border-2 border-gray-700 hover:border-red-500 shrink-0 transition-colors"
+            />
+          ))}
+        </div>
+      )}
+      {/* URL externa */}
       <input
         type="url"
         value={esPersonalizada ? value : ''}
