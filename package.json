@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Plataforma web PWA para visualizar One Pace (One Piece sin relleno)",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node dev.js",
     "build": "vite build",
