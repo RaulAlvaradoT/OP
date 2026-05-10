@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Navbar from './Navbar.jsx';
 import ContinuarViendo from './ContinuarViendo.jsx';
-import ArcoAcordeon from './ArcoAcordeon.jsx';
+import ArcoCard from './ArcoCard.jsx';
 import Buscador from './Buscador.jsx';
 import Spinner from './Spinner.jsx';
 import { useCatalogo } from '../hooks/useCatalogo.js';
@@ -76,13 +76,14 @@ export default function Home() {
           </div>
         ) : (
           <section aria-label="Catálogo de arcos">
-            <h2 className="font-bangers text-3xl text-gray-200 tracking-wide mb-4">
+            <h2 className="font-bangers text-3xl text-gray-200 tracking-wide mb-6">
               Arcos
             </h2>
 
-            <div className="space-y-3">
+            {/* Grid de cards Netflix */}
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3 sm:gap-4 items-start">
               {catalogo.map((arco, idx) => (
-                <ArcoAcordeon
+                <ArcoCard
                   key={`${arco.nombre}-${idx}`}
                   arco={arco}
                   expandido={arcoExpandido === idx}

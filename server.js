@@ -438,8 +438,49 @@ app.delete('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) =
   }
 });
 
+/**
+ * PATCH /api/admin/catalogo/episodio
+ * Body: { arco, id, nuevoId?, nuevoNombre?, nuevoOrden? }
+ * Edita el ID de Pixeldrain, el nombre o el orden de un episodio.
+ */
+app.patch('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res) => {
+  const { arco, id, nuevoId, nuevoNombre, nuevoOrden } = req.body || {};
+
+  if (!arco || typeof arco !== 'string' || !id || typeof id !== 'string') {
+    return res.status(400).json({ error: 'Datos inválidos' });
+  }
+  if (nuevoId     !== undefined && (typeof nuevoId     !== 'string' || nuevoId.trim().length     === 0 || nuevoId.length     > 120)) return res.status(400).json({ error: 'nuevoId inválido' });
+  if (nuevoNombre !== undefined && (typeof nuevoNombre !== 'string' || nuevoNombre.trim().length === 0 || nuevoNombre.length > 80))  return res.status(400).json({ error: 'nuevoNombre inválido' });
+  if (nuevoOrden  !== undefined && (!Number.isInteger(nuevoOrden) || nuevoOrden < 0))                                               return res.status(400).json({ error: 'nuevoOrden inválido' });
+
+  try {
+    const sets   = [];
+    const params = [];
+    let   p      = 1;
+
+    if (nuevoId     !== undefined) { sets.push(`pixeldrain_id = $${p++}`); params.push(nuevoId.trim()); }
+    if (nuevoNombre !== undefined) { sets.push(`nombre = $${p++}`);        params.push(nuevoNombre.trim()); }
+    if (nuevoOrden  !== undefined) { sets.push(`orden = $${p++}`);         params.push(nuevoOrden); }
+
+    if (sets.length === 0) return res.status(400).json({ error: 'Nada que actualizar' });
+
+    params.push(id, arco);
+    const { rowCount } = await pool.query(
+      `UPDATE episodios SET ${sets.join(', ')}
+       WHERE pixeldrain_id = $${p++}
+         AND arco_id = (SELECT id FROM arcos WHERE nombre = $${p})`,
+      params
+    );
+    if (rowCount === 0) return res.status(404).json({ error: 'Episodio no encontrado' });
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un episodio con ese ID en este arco' });
+    console.error('[Error] PATCH /api/admin/catalogo/episodio:', err.message);
+    res.status(500).json({ error: 'Error al modificar el catálogo' });
+  }
+});
+
 // ─── Archivos estáticos y SPA catch-all (producción) ─────────────────────────
-if (existsSync(distPath)) {
   app.use(express.static(distPath));
   app.get('*', (_req, res) => res.sendFile(join(distPath, 'index.html')));
 }

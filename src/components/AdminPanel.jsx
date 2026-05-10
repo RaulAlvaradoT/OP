@@ -28,6 +28,127 @@ function Badge({ admin }) {
   );
 }
 
+// ─── Fila de episodio (editable inline) ──────────────────────────────────────
+function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }) {
+  const [editando,   setEditando]   = useState(false);
+  const [editNombre, setEditNombre] = useState(ep.nombre);
+  const [editId,     setEditId]     = useState(ep.id);
+  const [editOrden,  setEditOrden]  = useState(epIdx);
+  const [guardando,  setGuardando]  = useState(false);
+
+  function handleEditar() {
+    setEditNombre(ep.nombre);
+    setEditId(ep.id);
+    setEditOrden(epIdx);
+    setEditando(true);
+  }
+
+  async function handleGuardar(e) {
+    e.preventDefault();
+    if (!editNombre.trim() || !editId.trim()) return;
+    setGuardando(true);
+    const campos = {};
+    if (editNombre.trim() !== ep.nombre) campos.nuevoNombre = editNombre.trim();
+    if (editId.trim()     !== ep.id)     campos.nuevoId     = editId.trim();
+    if (editOrden         !== epIdx)     campos.nuevoOrden  = Number(editOrden);
+    if (Object.keys(campos).length > 0) {
+      await onGuardar(arcoNombre, ep.id, campos);
+    }
+    setGuardando(false);
+    setEditando(false);
+  }
+
+  if (editando) {
+    return (
+      <form
+        onSubmit={handleGuardar}
+        className="flex items-center gap-2 px-4 py-2 bg-gray-800/30 flex-wrap"
+      >
+        <input
+          type="text"
+          value={editNombre}
+          onChange={(e) => setEditNombre(e.target.value)}
+          placeholder="Ep. nº"
+          maxLength={80}
+          className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs focus:outline-none focus:border-red-600 w-16"
+          title="Número/nombre del episodio"
+        />
+        <input
+          type="text"
+          value={editId}
+          onChange={(e) => setEditId(e.target.value)}
+          placeholder="ID Pixeldrain"
+          maxLength={120}
+          className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-red-600 w-32"
+          title="ID de Pixeldrain"
+        />
+        <input
+          type="number"
+          value={editOrden}
+          onChange={(e) => setEditOrden(Number(e.target.value))}
+          min={0}
+          max={totalEps - 1}
+          className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs focus:outline-none focus:border-red-600 w-16"
+          title="Posición (0 = primero)"
+        />
+        <button
+          type="submit"
+          disabled={guardando || !editNombre.trim() || !editId.trim()}
+          className="text-xs px-2 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors"
+        >
+          {guardando ? '…' : 'OK'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditando(false)}
+          className="text-xs px-2 py-1 text-gray-500 hover:text-white transition-colors"
+        >
+          Cancelar
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <div className="flex items-center justify-between px-8 py-2 hover:bg-gray-800/10 transition-colors group">
+      <div className="flex items-center gap-3 min-w-0">
+        <span className="text-gray-600 text-xs w-5 shrink-0 text-right">{epIdx}</span>
+        <span className="text-gray-400 text-xs w-6 shrink-0">#{ep.nombre}</span>
+        <a
+          href={`https://pixeldrain.com/u/${ep.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-red-400 hover:text-red-300 font-mono text-xs underline underline-offset-2 truncate"
+        >
+          {ep.id}
+        </a>
+      </div>
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
+        <button
+          type="button"
+          onClick={handleEditar}
+          title="Editar"
+          className="p-1 text-gray-500 hover:text-white transition-colors"
+        >
+          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          onClick={() => onEliminar(arcoNombre, ep.id)}
+          title="Eliminar"
+          className="p-1 text-gray-700 hover:text-red-400 transition-colors"
+        >
+          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Fila de usuario ─────────────────────────────────────────────────────────
 function FilaUsuario({ user, ioActual, onEliminar, onCambiarPass }) {
   const [modal, setModal]         = useState(false);
@@ -334,6 +455,22 @@ export default function AdminPanel() {
     }
   }
 
+  // ── Guardar edición de episodio ───────────────────────────────────────────
+  async function handleGuardarEpisodio(arcoNombre, idOriginal, campos) {
+    try {
+      const res = await apiFetch('/api/admin/catalogo/episodio', token, {
+        method: 'PATCH',
+        body: JSON.stringify({ arco: arcoNombre, id: idOriginal, ...campos }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error');
+      mostrarToast('Episodio actualizado.');
+      cargarCatalogo();
+    } catch (err) {
+      mostrarToast('Error: ' + err.message);
+    }
+  }
+
   // ── Eliminar arco del catálogo ────────────────────────────────────────────
   async function handleEliminarArco(arcoNombre) {
     if (!confirm(`¿Eliminar el arco "${arcoNombre}" y todos sus episodios? Esta acción no se puede deshacer.`)) return;
@@ -631,30 +768,16 @@ export default function AdminPanel() {
                         {!arco.episodios || arco.episodios.length === 0 ? (
                           <p className="text-gray-700 text-xs px-8 py-3">Sin episodios.</p>
                         ) : (
-                          arco.episodios.map((ep) => (
-                            <div key={ep.id} className="flex items-center justify-between px-8 py-2 hover:bg-gray-800/10 transition-colors">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="text-gray-500 text-xs w-6 shrink-0">#{ep.nombre}</span>
-                                <a
-                                  href={`https://pixeldrain.com/u/${ep.id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-red-400 hover:text-red-300 font-mono text-xs underline underline-offset-2 truncate"
-                                >
-                                  {ep.id}
-                                </a>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleEliminarEpisodio(arco.nombre, ep.id)}
-                                title="Eliminar episodio"
-                                className="ml-3 p-1 text-gray-700 hover:text-red-400 transition-colors shrink-0"
-                              >
-                                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                              </button>
-                            </div>
+                          arco.episodios.map((ep, epIdx) => (
+                            <FilaEpisodio
+                              key={ep.id}
+                              ep={ep}
+                              epIdx={epIdx}
+                              arcoNombre={arco.nombre}
+                              totalEps={arco.episodios.length}
+                              onEliminar={handleEliminarEpisodio}
+                              onGuardar={handleGuardarEpisodio}
+                            />
                           ))
                         )}
                       </div>
