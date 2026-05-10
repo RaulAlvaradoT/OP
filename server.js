@@ -591,6 +591,12 @@ app.patch('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res
 
 // ─── Archivos estáticos y SPA catch-all (producción) ─────────────────────────
 if (existsSync(distPath)) {
+  // Portadas servidas desde public/ (no desde dist/) para no duplicarlas en la imagen
+  app.use('/Portadas', express.static(join(__dirname, 'public', 'Portadas'), {
+    maxAge: '30d',
+    immutable: false,
+  }));
+
   // Manifest explícito para evitar que el catch-all SPA lo intercepte
   app.get('/manifest.webmanifest', (_req, res) => {
     res.setHeader('Content-Type', 'application/manifest+json');
