@@ -58,7 +58,7 @@ export default function Home() {
           >
             {/* ── Sección "Continuar viendo" ── */
             {!cargando && !error && (
-              <ContinuarViendo episodioId={episodioId} catalogo={catalogo} />
+              <ContinuarViendo episodioId={episodioId} catalogo={catalogo} onAbrirArco={setArcoSel} />
             )}
 
             {/* ── Catálogo de arcos ── */}
@@ -81,7 +81,7 @@ export default function Home() {
             ) : (
               <section aria-label="Catálogo de arcos">
                 <h2 className="font-bangers text-3xl text-gray-200 tracking-wide mb-6">Arcos</h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
                   {catalogo.map((arco, idx) => (
                     <ArcoCard
                       key={`${arco.nombre}-${idx}`}

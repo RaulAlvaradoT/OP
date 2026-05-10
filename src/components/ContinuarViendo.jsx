@@ -8,7 +8,7 @@
  *   episodioId {string|null} – ID del último episodio visto (clave Pixeldrain)
  *   catalogo   {Array}       – Array de arcos del catálogo
  */
-export default function ContinuarViendo({ episodioId, catalogo }) {
+export default function ContinuarViendo({ episodioId, catalogo, onAbrirArco }) {
   if (!episodioId || !catalogo.length) return null;
 
   // Buscar el episodio en el catálogo
@@ -25,8 +25,6 @@ export default function ContinuarViendo({ episodioId, catalogo }) {
   }
 
   if (!arcoEncontrado || !episodioEncontrado) return null;
-
-  const url = `https://pixeldrain.com/u/${episodioId}`;
 
   return (
     <section className="mb-8" aria-label="Continuar viendo">
@@ -71,10 +69,8 @@ export default function ContinuarViendo({ episodioId, catalogo }) {
             </p>
           </div>
 
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={() => onAbrirArco?.(arcoEncontrado)}
             className="
               mt-3 inline-flex items-center gap-2
               bg-red-600 hover:bg-red-500 active:bg-red-700
@@ -88,7 +84,7 @@ export default function ContinuarViendo({ episodioId, catalogo }) {
               <path d="M8 5v14l11-7z" />
             </svg>
             Continuar
-          </a>
+          </button>
         </div>
       </div>
     </section>
