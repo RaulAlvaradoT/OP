@@ -77,19 +77,38 @@ export default defineConfig({
         lang: 'es',
         categories: ['entertainment'],
         icons: [
-          // PNG 1024×1024 – usado para cualquier tamaño (el navegador escala)
+          // 192×192 – requerido por Chrome Android para el criterio de instalación
+          {
+            src: '/icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          // 512×512 – requerido por Chrome Android para la splash screen
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+          // 1024×1024 para navegadores de escritorio / iOS
           {
             src: '/icons/LOGO.png',
             sizes: '1024x1024',
             type: 'image/png',
             purpose: 'any',
-          },
-          // Misma imagen declarada como maskable (requiere safe-zone en el logo)
-          {
-            src: '/icons/LOGO.png',
-            sizes: '1024x1024',
-            type: 'image/png',
-            purpose: 'maskable',
           },
           // SVG vectorial para navegadores modernos
           {
