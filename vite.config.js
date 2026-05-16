@@ -12,9 +12,11 @@ export default defineConfig({
       filename: 'sw.js',
       strategies: 'generateSW',
       workbox: {
-        // Precache todos los assets del bundle (excluye las portadas locales de public/)
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
-        globIgnores: ['Portadas/**'],
+        // Precache todos los assets del bundle
+        // Los iconos se excluyen del glob porque ya los agrega el plugin
+        // a través del manifest (evita entradas duplicadas en el precache)
+        globPatterns: ['**/*.{js,css,html,ico,webp,woff2}'],
+        globIgnores: ['Portadas/**', 'icons/**'],
         navigateFallback: '/index.html',
         // No interceptar rutas de API ni de R2 con navigate fallback
         navigateFallbackDenylist: [/^\/api\//, /^https:\/\/pub-/],
