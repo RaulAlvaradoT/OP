@@ -629,9 +629,12 @@ if (existsSync(distPath)) {
       if (filePath.endsWith('.webmanifest')) {
         res.setHeader('Content-Type', 'application/manifest+json');
       }
-      if (filePath.endsWith('serviceWorker.js') || filePath.endsWith('registerSW.js')) {
+      if (filePath.endsWith('sw.js') || filePath.endsWith('serviceWorker.js') || filePath.endsWith('registerSW.js')) {
         res.setHeader('Service-Worker-Allowed', '/');
-        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      }
+      if (filePath.includes('workbox-')) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
     },
   }));
