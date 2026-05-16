@@ -2,15 +2,31 @@ import { useState, useEffect } from 'react';
 
 // El catálogo siempre se sirve desde /api/catalogo
 const CATALOGO_URL = import.meta.env.VITE_CATALOGO_URL || '/api/catalogo';
+const LS_KEY = 'onepace_catalogo_cache';
 
 /**
  * useCatalogo
  *
- * Descarga el catálogo JSON desde GitHub Raw al montar el componente.
+ * Descarga el catálogo JSON desde la API.
+ * Estrategia offline:
+ *   1. Carga inmediata desde localStorage (si existe), para mostrar contenido
+ *      sin esperar la red.
+ *   2. Workbox (NetworkFirst) servirá la respuesta cacheada si hay SW activo.
+ *   3. Guarda siempre la última respuesta exitosa en localStorage como
+ *      segundo nivel de fallback.
+ *
  * Retorna: { catalogo: Array, cargando: boolean, error: string|null }
  */
 export function useCatalogo() {
-  const [catalogo, setCatalogo] = useState([]);
+  // Inicializar desde localStorage para evitar flash en modo offline
+  const [catalogo, setCatalogo] = useState(() => {
+    try {
+      const cached = localStorage.getItem(LS_KEY);
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
   const [cargando, setCargando] = useState(true);
   const [error, setError]       = useState(null);
 
@@ -34,18 +50,20 @@ export function useCatalogo() {
       .then((data) => {
         if (!Array.isArray(data)) throw new Error('El catálogo no es un array válido');
         setCatalogo(data);
+        // Actualizar caché localStorage con la respuesta más reciente
+        try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch { /* quota */ }
         setCargando(false);
       })
       .catch((err) => {
-        if (err.name !== 'AbortError') {
-          setError(err.message);
-          setCargando(false);
-        }
+        if (err.name === 'AbortError') return;
+        // Si hay datos en localStorage, no mostrar error; el catálogo ya está cargado
+        const hasFallback = catalogo.length > 0;
+        if (!hasFallback) setError(err.message);
+        setCargando(false);
       });
 
-    // Cancelar la petición si el componente se desmonta antes de recibir respuesta
     return () => controller.abort();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { catalogo, cargando, error };
 }

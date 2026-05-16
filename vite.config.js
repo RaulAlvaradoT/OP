@@ -9,31 +9,57 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      // El SW se auto-genera con Workbox; borramos el manual de public/
-      filename: 'serviceWorker.js',
+      filename: 'sw.js',
       strategies: 'generateSW',
       workbox: {
+        // Precache todos los assets del bundle (excluye las portadas locales de public/)
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         globIgnores: ['Portadas/**'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // No interceptar rutas de API ni de R2 con navigate fallback
+        navigateFallbackDenylist: [/^\/api\//, /^https:\/\/pub-/],
         runtimeCaching: [
-          // Google Fonts – cache first
+          // ── Google Fonts ─────────────────────────────────────────
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'google-fonts',
               expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
-          // Portadas e iconos estáticos – cache first
+          // ── Portadas R2 (Cloudflare) ──────────────────────────────
+          // Las portadas están en https://pub-*.r2.dev/ – CacheFirst
           {
-            urlPattern: /\/Portadas\//,
+            urlPattern: /^https:\/\/pub-[0-9a-f]+\.r2\.dev\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'portadas',
-              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheName: 'r2-portadas',
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          // ── API Catálogo – NetworkFirst (funciona offline si fue cargado antes)
+          {
+            urlPattern: /\/api\/catalogo/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-catalogo',
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 1, maxAgeSeconds: 60 * 60 * 24 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          // ── API Progreso – NetworkFirst
+          {
+            urlPattern: /\/api\/progreso/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-progreso',
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 1, maxAgeSeconds: 60 * 60 * 24 },
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],
@@ -43,24 +69,29 @@ export default defineConfig({
         short_name: 'OnePace',
         description: 'Visualiza One Piece sin relleno, editado por el equipo de One Pace',
         start_url: '/',
+        scope: '/',
         display: 'standalone',
         background_color: '#0f0f0f',
-        theme_color: '#dc2626',
+        theme_color: '#0f0f0f',
         orientation: 'portrait-primary',
         lang: 'es',
+        categories: ['entertainment'],
         icons: [
+          // PNG 1024×1024 – usado para cualquier tamaño (el navegador escala)
           {
             src: '/icons/LOGO.png',
             sizes: '1024x1024',
             type: 'image/png',
             purpose: 'any',
           },
+          // Misma imagen declarada como maskable (requiere safe-zone en el logo)
           {
             src: '/icons/LOGO.png',
             sizes: '1024x1024',
             type: 'image/png',
             purpose: 'maskable',
           },
+          // SVG vectorial para navegadores modernos
           {
             src: '/icons/icon.svg',
             sizes: 'any',

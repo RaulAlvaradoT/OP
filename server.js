@@ -426,9 +426,29 @@ app.delete('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, re
 
 /**
  * GET /api/admin/portadas
- * Lista las imágenes disponibles en public/Portadas/
+ * Si R2_PUBLIC_URL y R2_BUCKET están configurados, devuelve URLs de R2.
+ * Si no, lista las imágenes locales en public/Portadas/.
  */
 app.get('/api/admin/portadas', autenticar, soloAdmin, (_req, res) => {
+  // Prioridad: R2
+  if (process.env.R2_PUBLIC_URL && process.env.R2_BUCKET) {
+    const base = process.env.R2_PUBLIC_URL.replace(/\/$/, '');
+    const nombres = ['ARABASTA','CAKE','Dressrosa','DRUM','EASTBLUE','GYOJIN',
+                     'MARINEFORD','PUNK','SKYPIEA','THRILLER','WANO','WATER7','ZOU'];
+    // Intentar listar desde disco para obtener nombres reales de archivos
+    const portadasDir = join(__dirname, 'public', 'Portadas');
+    try {
+      const files = readdirSync(portadasDir)
+        .filter(f => /\.(png|jpe?g|webp|gif|avif)$/i.test(f))
+        .sort();
+      return res.json({ portadas: files.map(f => `${base}/Portadas/${f}`) });
+    } catch {
+      // Si no hay archivos locales, devolver URLs conocidas de R2
+      return res.json({ portadas: nombres.map(n => `${base}/Portadas/${n}.png`) });
+    }
+  }
+
+  // Fallback: archivos locales
   const portadasDir = join(__dirname, 'public', 'Portadas');
   try {
     const files = readdirSync(portadasDir)
