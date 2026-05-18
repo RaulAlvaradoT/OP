@@ -28,24 +28,56 @@ if ('serviceWorker' in navigator) {
   });
 
   // Cuando el SW se actualiza y toma el control, recargar la página para
-  // cargar los nuevos bundles JS. Sin esto, el usuario puede seguir viendo
-  // código antiguo aunque el SW haya cambiado (problema común en PWAs).
+  // cargar los nuevos bundles JS.
   let _swReloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (_swReloading) return;
     _swReloading = true;
     window.location.reload();
   });
+}
 
-  // En Android (PWA instalada en home screen), el SW no comprueba actualizaciones
-  // automáticamente cuando la app vuelve al foco. Forzar la comprobación aquí
-  // asegura que el ciclo skipWaiting → controllerchange → reload ocurra.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+// ── Detección de versión obsoleta (fix para Android PWA) ────────────────────────
+// Compara la versión del servidor (siempre va por red, nunca desde SW cache)
+// con la última vista por el cliente. Si difieren, limpia todas las cachés
+// del SW y recarga para garantizar que se carga el bundle correcto.
+async function checkServerVersion() {
+  try {
+    const resp = await fetch('/api/version', { cache: 'no-store' });
+    if (!resp.ok) return;
+    const { version } = await resp.json();
+    const stored = localStorage.getItem('app_server_version');
+    if (stored && stored !== version) {
+      // Nueva versión detectada: limpiar cachés del SW y recargar
+      localStorage.setItem('app_server_version', version);
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      window.location.reload();
+      return;
+    }
+    localStorage.setItem('app_server_version', version);
+  } catch (_) {
+    // Sin red: no hacer nada, se intentará en el próximo foco
+  }
+}
+
+checkServerVersion();
+
+// Verificar también cada vez que la app vuelve al foco (Android PWA home screen)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    checkServerVersion();
+    if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then((reg) => reg.update()).catch(() => {});
     }
-  });
-}
+  }
+});
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

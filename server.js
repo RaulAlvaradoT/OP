@@ -174,6 +174,14 @@ function soloAdmin(req, res, next) {
 // RUTAS PÚBLICAS
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// Versión del servidor (cambia en cada despliegue → usado por el cliente para
+// detectar bundles obsoletos en Android PWA y forzar recarga limpia).
+const SERVER_VERSION = Date.now().toString();
+app.get('/api/version', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ version: SERVER_VERSION });
+});
+
 app.get('/api/catalogo', async (_req, res) => {
   try {
     const { rows } = await pool.query(`
