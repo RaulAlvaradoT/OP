@@ -132,6 +132,16 @@ export default function Navbar({ onCast }) {
           </button>
         )}
         <button
+          onClick={() => { window.location.href = '/api/reset'; }}
+          title="Limpiar caché y actualizar"
+          className="p-2 text-gray-500 hover:text-red-400 border border-gray-700 hover:border-red-700 rounded-lg transition-colors duration-200"
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+        <button
           onClick={handleLogout}
           title="Cerrar sesión"
           className="p-2 text-gray-500 hover:text-red-400 border border-gray-700 hover:border-red-700 rounded-lg transition-colors duration-200"
