@@ -182,6 +182,52 @@ app.get('/api/version', (_req, res) => {
   res.json({ version: SERVER_VERSION });
 });
 
+// Página de reset de caché del Service Worker.
+// La ruta /api/ está en el navigateFallbackDenylist de TODOS los SWs generados,
+// así que esta URL NUNCA es interceptada por el SW → siempre llega al servidor.
+// El usuario puede visitar /api/reset para forzar la actualización sin tocar ajustes.
+app.get('/api/reset', (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Actualizando One Pace…</title>
+  <style>
+    body { background: #0f0f0f; color: #fff; font-family: sans-serif;
+           display: flex; align-items: center; justify-content: center;
+           min-height: 100vh; margin: 0; text-align: center; }
+    p { margin: .4rem 0; }
+  </style>
+</head>
+<body>
+  <div>
+    <p style="font-size:2rem">⏳</p>
+    <p style="font-size:1.2rem;font-weight:600">Actualizando One Pace…</p>
+    <p style="color:#888;font-size:.9rem">Limpiando caché del Service Worker</p>
+  </div>
+  <script>
+    (async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+      } catch (_) {}
+      localStorage.removeItem('app_server_version');
+      window.location.replace('/');
+    })();
+  </script>
+</body>
+</html>`);
+});
+
 app.get('/api/catalogo', async (_req, res) => {
   try {
     const { rows } = await pool.query(`
