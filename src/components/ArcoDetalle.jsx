@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import TarjetaEpisodio from './TarjetaEpisodio.jsx';
+import VideoModal from './VideoModal.jsx';
 
 const EP_POR_PAGINA = 24;
 
@@ -29,6 +30,12 @@ const itemVariants = {
 
 export default function ArcoDetalle({ arco, onVolver, progresoId, onVer }) {
   const [pagina, setPagina] = useState(0);
+  const [epReproduciendo, setEpReproduciendo] = useState(null);
+
+  function handleReproducir(ep) {
+    onVer(ep.id); // registrar progreso
+    setEpReproduciendo(ep);
+  }
 
   const total        = arco.episodios.length;
   const inicio       = pagina * EP_POR_PAGINA;
@@ -188,6 +195,7 @@ export default function ArcoDetalle({ arco, onVolver, progresoId, onVer }) {
                   arco={arco}
                   esProgreso={ep.id === progresoId}
                   onVer={onVer}
+                  onReproducir={handleReproducir}
                 />
               </motion.div>
             ))}
@@ -221,6 +229,12 @@ export default function ArcoDetalle({ arco, onVolver, progresoId, onVer }) {
           </div>
         )}
       </motion.div>
+      {/* Reproductor de vídeo embebido (solo para episodios con URL externa) */}
+      <VideoModal
+        episodio={epReproduciendo}
+        arco={arco}
+        onCerrar={() => setEpReproduciendo(null)}
+      />
     </motion.div>
   );
 }

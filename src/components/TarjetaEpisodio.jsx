@@ -2,22 +2,26 @@
  * TarjetaEpisodio.jsx – Tarjeta individual de episodio
  *
  * Al hacer clic:
- *  1. Abre el enlace de Pixeldrain en pestaña nueva.
- *  2. Registra el episodio como "visto" llamando a onVer(episodio.id).
+ *  - Si el episodio tiene video_url: llama a onReproducir para abrir el reproductor interno.
+ *  - Si no: abre el enlace de Pixeldrain en pestaña nueva y registra progreso con onVer.
  *
  * Props:
- *   episodio  {Object}  – { nombre: string, id: string }
- *   arco      {Object}  – { nombre: string, portada: string, episodios: Array }
- *   esProgreso {boolean} – true si este episodio es el último visto
- *   onVer     {Function} – callback al ver el episodio
+ *   episodio     {Object}   – { nombre: string, id: string, video_url?: string }
+ *   arco         {Object}   – { nombre: string, portada: string, episodios: Array }
+ *   esProgreso   {boolean}  – true si este episodio es el último visto
+ *   onVer        {Function} – callback al ver el episodio (Pixeldrain)
+ *   onReproducir {Function} – callback para abrir el reproductor interno (video_url)
  */
-export default function TarjetaEpisodio({ episodio, arco, esProgreso, onVer }) {
-  const url = episodio.video_url || `https://pixeldrain.com/u/${episodio.id}`;
-  const etiquetaFuente = episodio.video_url ? 'Ver vídeo' : 'Ver en Pixeldrain';
+export default function TarjetaEpisodio({ episodio, arco, esProgreso, onVer, onReproducir }) {
+  const tieneUrlDirecta = Boolean(episodio.video_url);
 
   function handleClick() {
-    window.open(url, '_blank', 'noopener,noreferrer');
-    onVer(episodio.id);
+    if (tieneUrlDirecta) {
+      onReproducir?.(episodio);
+    } else {
+      window.open(`https://pixeldrain.com/u/${episodio.id}`, '_blank', 'noopener,noreferrer');
+      onVer(episodio.id);
+    }
   }
 
   return (
@@ -54,7 +58,7 @@ export default function TarjetaEpisodio({ episodio, arco, esProgreso, onVer }) {
           {episodio.nombre}
         </span>
         <span className="text-gray-300 text-xs mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          {etiquetaFuente}
+          {tieneUrlDirecta ? 'Reproducir' : 'Ver en Pixeldrain'}
         </span>
       </div>
 
