@@ -12,7 +12,8 @@
  *   onVer     {Function} – callback al ver el episodio
  */
 export default function TarjetaEpisodio({ episodio, arco, esProgreso, onVer }) {
-  const url = `https://pixeldrain.com/u/${episodio.id}`;
+  const url = episodio.video_url || `https://pixeldrain.com/u/${episodio.id}`;
+  const etiquetaFuente = episodio.video_url ? 'Ver vídeo' : 'Ver en Pixeldrain';
 
   function handleClick() {
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -53,7 +54,7 @@ export default function TarjetaEpisodio({ episodio, arco, esProgreso, onVer }) {
           {episodio.nombre}
         </span>
         <span className="text-gray-300 text-xs mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          Ver en Pixeldrain
+          {etiquetaFuente}
         </span>
       </div>
 

@@ -162,27 +162,39 @@ function FilaArco({ arco, arcoExpandido, onToggle, onEliminar, onActualizar, onM
 
 // ─── Fila de episodio (editable inline) ──────────────────────────────────────
 function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }) {
-  const [editando,   setEditando]   = useState(false);
-  const [editNombre, setEditNombre] = useState(ep.nombre);
-  const [editId,     setEditId]     = useState(ep.id);
-  const [editOrden,  setEditOrden]  = useState(epIdx);
-  const [guardando,  setGuardando]  = useState(false);
+  const [editando,      setEditando]      = useState(false);
+  const [editNombre,    setEditNombre]    = useState(ep.nombre);
+  const [editId,        setEditId]        = useState(ep.video_url ? '' : ep.id);
+  const [editVideoUrl,  setEditVideoUrl]  = useState(ep.video_url || '');
+  const [editTipo,      setEditTipo]      = useState(ep.video_url ? 'url' : 'pixeldrain');
+  const [editOrden,     setEditOrden]     = useState(epIdx);
+  const [guardando,     setGuardando]     = useState(false);
 
   function handleEditar() {
     setEditNombre(ep.nombre);
-    setEditId(ep.id);
+    setEditId(ep.video_url ? '' : ep.id);
+    setEditVideoUrl(ep.video_url || '');
+    setEditTipo(ep.video_url ? 'url' : 'pixeldrain');
     setEditOrden(epIdx);
     setEditando(true);
   }
 
   async function handleGuardar(e) {
     e.preventDefault();
-    if (!editNombre.trim() || !editId.trim()) return;
+    if (!editNombre.trim()) return;
+    if (editTipo === 'pixeldrain' && !editId.trim()) return;
+    if (editTipo === 'url' && !editVideoUrl.trim()) return;
     setGuardando(true);
     const campos = {};
     if (editNombre.trim() !== ep.nombre) campos.nuevoNombre = editNombre.trim();
-    if (editId.trim()     !== ep.id)     campos.nuevoId     = editId.trim();
-    if (editOrden         !== epIdx)     campos.nuevoOrden  = Number(editOrden);
+    if (editOrden !== epIdx) campos.nuevoOrden = Number(editOrden);
+    if (editTipo === 'pixeldrain') {
+      if (editId.trim() !== ep.id) campos.nuevoId = editId.trim();
+      // Si antes tenía URL externa, borrarla
+      if (ep.video_url) campos.nuevaVideoUrl = '';
+    } else {
+      if (editVideoUrl.trim() !== (ep.video_url || '')) campos.nuevaVideoUrl = editVideoUrl.trim();
+    }
     if (Object.keys(campos).length > 0) {
       await onGuardar(arcoNombre, ep.id, campos);
     }
@@ -205,15 +217,36 @@ function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }
           className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs focus:outline-none focus:border-red-600 w-16"
           title="Número/nombre del episodio"
         />
-        <input
-          type="text"
-          value={editId}
-          onChange={(e) => setEditId(e.target.value)}
-          placeholder="ID Pixeldrain"
-          maxLength={120}
-          className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-red-600 w-32"
-          title="ID de Pixeldrain"
-        />
+        {/* Toggle tipo fuente */}
+        <select
+          value={editTipo}
+          onChange={(e) => setEditTipo(e.target.value)}
+          className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs focus:outline-none focus:border-red-600"
+        >
+          <option value="pixeldrain">Pixeldrain</option>
+          <option value="url">URL externa</option>
+        </select>
+        {editTipo === 'pixeldrain' ? (
+          <input
+            type="text"
+            value={editId}
+            onChange={(e) => setEditId(e.target.value)}
+            placeholder="ID Pixeldrain"
+            maxLength={120}
+            className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-red-600 w-32"
+            title="ID de Pixeldrain"
+          />
+        ) : (
+          <input
+            type="url"
+            value={editVideoUrl}
+            onChange={(e) => setEditVideoUrl(e.target.value)}
+            placeholder="https://..."
+            maxLength={500}
+            className="bg-[#111] border border-gray-700 rounded-lg px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-red-600 w-48"
+            title="URL externa del vídeo"
+          />
+        )}
         <input
           type="number"
           value={editOrden}
@@ -225,7 +258,7 @@ function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }
         />
         <button
           type="submit"
-          disabled={guardando || !editNombre.trim() || !editId.trim()}
+          disabled={guardando || !editNombre.trim() || (editTipo === 'pixeldrain' ? !editId.trim() : !editVideoUrl.trim())}
           className="text-xs px-2 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors"
         >
           {guardando ? '…' : 'OK'}
@@ -246,14 +279,29 @@ function FilaEpisodio({ ep, epIdx, arcoNombre, totalEps, onEliminar, onGuardar }
       <div className="flex items-center gap-3 min-w-0">
         <span className="text-gray-600 text-xs w-5 shrink-0 text-right">{epIdx}</span>
         <span className="text-gray-400 text-xs w-6 shrink-0">#{ep.nombre}</span>
-        <a
-          href={`https://pixeldrain.com/u/${ep.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-red-400 hover:text-red-300 font-mono text-xs underline underline-offset-2 truncate"
-        >
-          {ep.id}
-        </a>
+        {ep.video_url ? (
+          <>
+            <span className="text-[10px] bg-blue-900/40 text-blue-400 border border-blue-700/40 px-1 py-0.5 rounded uppercase tracking-wider shrink-0">ext</span>
+            <a
+              href={ep.video_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-400 hover:text-blue-300 text-xs underline underline-offset-2 truncate"
+              title={ep.video_url}
+            >
+              {ep.video_url.length > 40 ? ep.video_url.slice(0, 40) + '…' : ep.video_url}
+            </a>
+          </>
+        ) : (
+          <a
+            href={`https://pixeldrain.com/u/${ep.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-red-400 hover:text-red-300 font-mono text-xs underline underline-offset-2 truncate"
+          >
+            {ep.id}
+          </a>
+        )}
       </div>
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
         <button
@@ -503,6 +551,8 @@ export default function AdminPanel() {
   // Nuevo episodio
   const [epNombre,        setEpNombre]        = useState('');
   const [epId,            setEpId]            = useState('');
+  const [epVideoUrl,      setEpVideoUrl]      = useState('');
+  const [epTipoFuente,    setEpTipoFuente]    = useState('pixeldrain'); // 'pixeldrain' | 'url'
   const [addingEp,        setAddingEp]        = useState(false);
   const [errCatalogo,     setErrCatalogo]     = useState('');
 
@@ -628,19 +678,28 @@ export default function AdminPanel() {
     e.preventDefault();
     setErrCatalogo('');
     const arcoFinal = arcoSel === '__nuevo__' ? nuevoArcoNombre.trim() : arcoSel;
-    if (!arcoFinal || !epNombre.trim() || !epId.trim()) return;
+    if (!arcoFinal || !epNombre.trim()) return;
+    if (epTipoFuente === 'pixeldrain' && !epId.trim()) return;
+    if (epTipoFuente === 'url' && !epVideoUrl.trim()) return;
 
     setAddingEp(true);
     try {
+      const body = { arco: arcoFinal, nombre: epNombre.trim() };
+      if (epTipoFuente === 'pixeldrain') {
+        body.id = epId.trim();
+      } else {
+        body.video_url = epVideoUrl.trim();
+      }
       const res = await apiFetch('/api/admin/catalogo/episodio', token, {
         method: 'POST',
-        body: JSON.stringify({ arco: arcoFinal, nombre: epNombre.trim(), id: epId.trim() }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error');
       mostrarToast(`Episodio "${epNombre.trim()}" añadido al arco "${arcoFinal}".`);
       setEpNombre('');
       setEpId('');
+      setEpVideoUrl('');
       setNuevoArcoNombre('');
       cargarCatalogo();
     } catch (err) {
@@ -968,22 +1027,48 @@ export default function AdminPanel() {
                 />
               </div>
 
-              {/* ID de Pixeldrain */}
+              {/* Tipo de fuente y campo correspondiente */}
               <div>
-                <label className="block text-gray-500 text-xs mb-1">ID Pixeldrain</label>
-                <input
-                  type="text"
-                  value={epId}
-                  onChange={(e) => setEpId(e.target.value)}
-                  placeholder="Ej: aB3cD4eF"
-                  maxLength={120}
-                  className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-red-600 transition-colors w-36"
-                />
+                <label className="block text-gray-500 text-xs mb-1">Fuente</label>
+                <select
+                  value={epTipoFuente}
+                  onChange={(e) => { setEpTipoFuente(e.target.value); setEpId(''); setEpVideoUrl(''); }}
+                  className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-red-600 transition-colors w-36"
+                >
+                  <option value="pixeldrain">Pixeldrain ID</option>
+                  <option value="url">URL externa</option>
+                </select>
               </div>
+
+              {epTipoFuente === 'pixeldrain' ? (
+                <div>
+                  <label className="block text-gray-500 text-xs mb-1">ID Pixeldrain</label>
+                  <input
+                    type="text"
+                    value={epId}
+                    onChange={(e) => setEpId(e.target.value)}
+                    placeholder="Ej: aB3cD4eF"
+                    maxLength={120}
+                    className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-red-600 transition-colors w-36"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-gray-500 text-xs mb-1">URL externa</label>
+                  <input
+                    type="url"
+                    value={epVideoUrl}
+                    onChange={(e) => setEpVideoUrl(e.target.value)}
+                    placeholder="https://..."
+                    maxLength={500}
+                    className="bg-[#111] border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-red-600 transition-colors w-64"
+                  />
+                </div>
+              )}
 
               <button
                 type="submit"
-                disabled={addingEp || !epNombre.trim() || !epId.trim() || !arcoSel}
+                disabled={addingEp || !epNombre.trim() || (epTipoFuente === 'pixeldrain' ? !epId.trim() : !epVideoUrl.trim()) || !arcoSel}
                 className="bg-red-600 hover:bg-red-500 active:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors"
               >
                 {addingEp ? 'Guardando…' : 'Añadir episodio'}

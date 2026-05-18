@@ -97,6 +97,10 @@ async function initDB() {
       'ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE'
     ).catch(() => {});
 
+    await client.query(
+      'ALTER TABLE episodios ADD COLUMN IF NOT EXISTS video_url TEXT'
+    ).catch(() => {});
+
     // Seed: si la tabla arcos está vacía, importar catalogo.json si existe
     const { rows } = await client.query('SELECT COUNT(*)::int AS n FROM arcos');
     if (rows[0].n === 0) {
@@ -178,7 +182,7 @@ app.get('/api/catalogo', async (_req, res) => {
         a.portada,
         COALESCE(
           json_agg(
-            json_build_object('nombre', e.nombre, 'id', e.pixeldrain_id)
+            json_build_object('nombre', e.nombre, 'id', e.pixeldrain_id, 'video_url', e.video_url)
             ORDER BY e.orden, e.id
           ) FILTER (WHERE e.id IS NOT NULL),
           '[]'::json
@@ -360,14 +364,28 @@ app.delete('/api/admin/usuarios/:id', autenticar, soloAdmin, async (req, res) =>
 // ═══════════════════════════════════════════════════════════════════════════════
 
 app.post('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res) => {
-  const { arco, nombre, id } = req.body || {};
+  const { arco, nombre, id, video_url } = req.body || {};
 
   if (
     !arco   || typeof arco   !== 'string' || arco.trim().length   === 0 || arco.length   > 120 ||
-    !nombre || typeof nombre !== 'string' || nombre.trim().length === 0 || nombre.length > 80  ||
-    !id     || typeof id     !== 'string' || id.trim().length     === 0 || id.length     > 120
+    !nombre || typeof nombre !== 'string' || nombre.trim().length === 0 || nombre.length > 80
   ) {
     return res.status(400).json({ error: 'Datos inválidos' });
+  }
+  // Se debe proporcionar id (Pixeldrain) o video_url (URL externa), no ambos vacíos
+  const tieneId  = id       && typeof id       === 'string' && id.trim().length       > 0 && id.length       <= 120;
+  const tieneUrl = video_url && typeof video_url === 'string' && video_url.trim().length > 0 && video_url.length <= 500;
+  if (!tieneId && !tieneUrl) {
+    return res.status(400).json({ error: 'Se requiere ID de Pixeldrain o URL externa' });
+  }
+  if (video_url && !tieneUrl) {
+    return res.status(400).json({ error: 'URL externa inválida' });
+  }
+  // Validar que video_url sea una URL válida si se proporciona
+  if (tieneUrl) {
+    try { new URL(video_url.trim()); } catch {
+      return res.status(400).json({ error: 'URL externa inválida' });
+    }
   }
 
   const client = await pool.connect();
@@ -387,9 +405,13 @@ app.post('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res)
       [arcoRow.id]
     );
 
+    // Si no hay id de Pixeldrain, generar uno único
+    const epPixelId = tieneId ? id.trim() : `ext_${crypto.randomUUID()}`;
+    const epVideoUrl = tieneUrl ? video_url.trim() : null;
+
     await client.query(
-      'INSERT INTO episodios (arco_id, nombre, pixeldrain_id, orden) VALUES ($1, $2, $3, $4)',
-      [arcoRow.id, nombre.trim(), id.trim(), maxEpRows[0].m + 1]
+      'INSERT INTO episodios (arco_id, nombre, pixeldrain_id, video_url, orden) VALUES ($1, $2, $3, $4, $5)',
+      [arcoRow.id, nombre.trim(), epPixelId, epVideoUrl, maxEpRows[0].m + 1]
     );
 
     await client.query('COMMIT');
@@ -569,27 +591,36 @@ app.delete('/api/admin/catalogo/arco', autenticar, soloAdmin, async (req, res) =
 
 /**
  * PATCH /api/admin/catalogo/episodio
- * Body: { arco, id, nuevoId?, nuevoNombre?, nuevoOrden? }
- * Edita el ID de Pixeldrain, el nombre o el orden de un episodio.
+ * Body: { arco, id, nuevoId?, nuevoNombre?, nuevoOrden?, nuevaVideoUrl? }
+ * Edita el ID de Pixeldrain, el nombre, el orden o la URL externa de un episodio.
  */
 app.patch('/api/admin/catalogo/episodio', autenticar, soloAdmin, async (req, res) => {
-  const { arco, id, nuevoId, nuevoNombre, nuevoOrden } = req.body || {};
+  const { arco, id, nuevoId, nuevoNombre, nuevoOrden, nuevaVideoUrl } = req.body || {};
 
   if (!arco || typeof arco !== 'string' || !id || typeof id !== 'string') {
     return res.status(400).json({ error: 'Datos inválidos' });
   }
-  if (nuevoId     !== undefined && (typeof nuevoId     !== 'string' || nuevoId.trim().length     === 0 || nuevoId.length     > 120)) return res.status(400).json({ error: 'nuevoId inválido' });
-  if (nuevoNombre !== undefined && (typeof nuevoNombre !== 'string' || nuevoNombre.trim().length === 0 || nuevoNombre.length > 80))  return res.status(400).json({ error: 'nuevoNombre inválido' });
-  if (nuevoOrden  !== undefined && (!Number.isInteger(nuevoOrden) || nuevoOrden < 0))                                               return res.status(400).json({ error: 'nuevoOrden inválido' });
+  if (nuevoId       !== undefined && (typeof nuevoId       !== 'string' || nuevoId.trim().length       === 0 || nuevoId.length       > 120)) return res.status(400).json({ error: 'nuevoId inválido' });
+  if (nuevoNombre   !== undefined && (typeof nuevoNombre   !== 'string' || nuevoNombre.trim().length   === 0 || nuevoNombre.length   > 80))  return res.status(400).json({ error: 'nuevoNombre inválido' });
+  if (nuevoOrden    !== undefined && (!Number.isInteger(nuevoOrden) || nuevoOrden < 0))                                                      return res.status(400).json({ error: 'nuevoOrden inválido' });
+  if (nuevaVideoUrl !== undefined && nuevaVideoUrl !== null && nuevaVideoUrl !== '') {
+    if (typeof nuevaVideoUrl !== 'string' || nuevaVideoUrl.length > 500) return res.status(400).json({ error: 'nuevaVideoUrl inválida' });
+    try { new URL(nuevaVideoUrl.trim()); } catch { return res.status(400).json({ error: 'nuevaVideoUrl inválida' }); }
+  }
 
   try {
     const sets   = [];
     const params = [];
     let   p      = 1;
 
-    if (nuevoId     !== undefined) { sets.push(`pixeldrain_id = $${p++}`); params.push(nuevoId.trim()); }
-    if (nuevoNombre !== undefined) { sets.push(`nombre = $${p++}`);        params.push(nuevoNombre.trim()); }
-    if (nuevoOrden  !== undefined) { sets.push(`orden = $${p++}`);         params.push(nuevoOrden); }
+    if (nuevoId       !== undefined) { sets.push(`pixeldrain_id = $${p++}`); params.push(nuevoId.trim()); }
+    if (nuevoNombre   !== undefined) { sets.push(`nombre = $${p++}`);        params.push(nuevoNombre.trim()); }
+    if (nuevoOrden    !== undefined) { sets.push(`orden = $${p++}`);         params.push(nuevoOrden); }
+    // nuevaVideoUrl puede ser string (nueva URL), '' (vaciar) o null (vaciar)
+    if (nuevaVideoUrl !== undefined) {
+      sets.push(`video_url = $${p++}`);
+      params.push(nuevaVideoUrl && nuevaVideoUrl.trim() !== '' ? nuevaVideoUrl.trim() : null);
+    }
 
     if (sets.length === 0) return res.status(400).json({ error: 'Nada que actualizar' });
 
