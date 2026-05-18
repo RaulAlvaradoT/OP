@@ -26,6 +26,16 @@ if ('serviceWorker' in navigator) {
       }
     }
   });
+
+  // Cuando el SW se actualiza y toma el control, recargar la página para
+  // cargar los nuevos bundles JS. Sin esto, el usuario puede seguir viendo
+  // código antiguo aunque el SW haya cambiado (problema común en PWAs).
+  let _swReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (_swReloading) return;
+    _swReloading = true;
+    window.location.reload();
+  });
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
