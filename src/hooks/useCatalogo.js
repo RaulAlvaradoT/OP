@@ -18,11 +18,23 @@ const LS_KEY = 'onepace_catalogo_cache';
  * Retorna: { catalogo: Array, cargando: boolean, error: string|null }
  */
 export function useCatalogo() {
-  // Inicializar desde localStorage para evitar flash en modo offline
+  // Inicializar desde localStorage para evitar flash en modo offline.
+  // Si el caché guardado no tiene la clave `video_url` en los episodios (formato
+  // antiguo, previo a la integración del reproductor), se descarta para forzar
+  // un fetch fresco y evitar que episodios con URL externa abran Pixeldrain.
   const [catalogo, setCatalogo] = useState(() => {
     try {
       const cached = localStorage.getItem(LS_KEY);
-      return cached ? JSON.parse(cached) : [];
+      if (!cached) return [];
+      const parsed = JSON.parse(cached);
+      // Validar que el primer episodio que tenga `id` también tenga la clave `video_url`
+      const primerEp = parsed.flatMap((a) => a.episodios ?? []).find((e) => e.id);
+      if (primerEp && !('video_url' in primerEp)) {
+        // Caché viejo sin soporte de URL externa → descartar
+        localStorage.removeItem(LS_KEY);
+        return [];
+      }
+      return parsed;
     } catch {
       return [];
     }

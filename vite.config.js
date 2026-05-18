@@ -45,16 +45,12 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
-          // ── API Catálogo – NetworkFirst (funciona offline si fue cargado antes)
+          // ── API Catálogo – NetworkOnly (siempre red; localStorage actúa como fallback offline)
+          // No se cachea en SW para evitar servir datos obsoletos (episodios sin video_url, etc.)
           {
             urlPattern: /\/api\/catalogo/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-catalogo',
-              networkTimeoutSeconds: 5,
-              expiration: { maxEntries: 1, maxAgeSeconds: 60 * 60 * 24 },
-              cacheableResponse: { statuses: [200] },
-            },
+            handler: 'NetworkOnly',
+            options: { cacheName: 'api-catalogo' },
           },
           // ── API Progreso – NetworkFirst
           {
