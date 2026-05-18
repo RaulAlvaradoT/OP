@@ -12,6 +12,9 @@ export default defineConfig({
       filename: 'sw.js',
       strategies: 'generateSW',
       workbox: {
+        // Asegurar que el nuevo SW toma el control inmediatamente (necesario en Android PWA)
+        skipWaiting: true,
+        clientsClaim: true,
         // Precache todos los assets del bundle
         // Los iconos se excluyen del glob porque ya los agrega el plugin
         // a través del manifest (evita entradas duplicadas en el precache)

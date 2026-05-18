@@ -36,6 +36,15 @@ if ('serviceWorker' in navigator) {
     _swReloading = true;
     window.location.reload();
   });
+
+  // En Android (PWA instalada en home screen), el SW no comprueba actualizaciones
+  // automáticamente cuando la app vuelve al foco. Forzar la comprobación aquí
+  // asegura que el ciclo skipWaiting → controllerchange → reload ocurra.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      navigator.serviceWorker.ready.then((reg) => reg.update()).catch(() => {});
+    }
+  });
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
